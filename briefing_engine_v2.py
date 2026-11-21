@@ -1,4 +1,9 @@
 import os,json,time,datetime,requests,anthropic
+try:
+    from quiver_scanner import run_full_scan, format_for_claude, WATCH_TICKERS
+    QUIVER_AVAILABLE=True
+except ImportError:
+    QUIVER_AVAILABLE=False
 
 OUTPUT="docs/latest_briefing.json"
 CACHE="docs/prices_cache.json"
@@ -236,7 +241,27 @@ def main():
         "brokers":["boursorama","interactive_brokers","linxea"]
     }
 
-    print("[3/4] Claude...")
+    print("[3/4] Quiver scan...")
+    quiver_token=os.environ.get("QUIVER_TOKEN","")
+    quiver_data={}
+    quiver_text=""
+    if QUIVER_AVAILABLE and quiver_token:
+        try:
+            quiver_data=run_full_scan(quiver_token)
+            quiver_text=format_for_claude(quiver_data)
+            alerts=quiver_data.get("alerts",[])
+            if alerts:
+                print(f"    ⚠️  {len(alerts)} alertes Quiver!")
+            print(f"    Quiver OK — {quiver_data.get('scan_count',0)} tickers scannés")
+        except Exception as e:
+            print(f"    Quiver erreur: {e}")
+            quiver_text="⚠️ Scan Quiver indisponible cette semaine."
+    else:
+        if not quiver_token:
+            print("    QUIVER_TOKEN absent — section Quiver ignorée")
+        quiver_text=""
+
+    print("[4/4] Claude...")
     client=anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
     macro_str="\n".join([f"- {k}: {v['price']} ({v['week_chg']:+.1f}%)" for k,v in macro.items() if v.get("price")])
@@ -245,11 +270,20 @@ def main():
     mv_str="\n".join([f"- {p['name']}: {p.get('pv_pct',0):+.1f}% ({p.get('pv_eur',0):+,.0f}€)" for p in top_mv])
     pv_str="\n".join([f"- {p['name']}: {p.get('pv_pct',0):+.1f}% ({p.get('pv_eur',0):+,.0f}€)" for p in top_pv])
 
+    quiver_section = f"\n\n{quiver_text}" if quiver_text else ""
+
     msg=client.messages.create(
-        model="claude-sonnet-4-5",max_tokens=3000,
+        model="claude-sonnet-4-5",max_tokens=4000,
         messages=[{"role":"user","content":f"""Tu es conseiller financier expert, trader professionnel.
-Briefing samedi pour Pascal, avocat Paris. Portefeuille: {total_eur:,.0f}€ | PV/MV: {total_pv:+,.0f}€
-Objectif: doubler en 5-7 ans (retraite). Budget CT: 1500-3000€. Courtiers: Boursorama, DeGiro, Linxea.
+Briefing samedi pour Pascal, avocat Paris, PE/M&A. Portefeuille: {total_eur:,.0f}€ | PV/MV: {total_pv:+,.0f}€
+Objectif: doubler en 5-7 ans (retraite). Budget CT: 1500-3000€. Courtiers: Boursorama PEA+CTO, Interactive Brokers, Linxea PER.
+
+RÈGLES ABSOLUES (ne jamais enfreindre):
+- PEA = exonération fiscale totale. Ne JAMAIS recommander de vendre Alstom, Clariane, SMCP, Elior (positions PEA zombies).
+- Tencent, Alibaba, PDD = thèse 10-20 ans hégémonie IA chinoise (cadre Dalio). JAMAIS recommander vente.
+- Toujours analyser l'impact des annonces Trump/administration sur chaque position.
+- Seuil décision stop-loss: alerte -15%, décision obligatoire -25%.
+- ServiceNow (NOW): actuellement -27% MV. Tenir jusqu'à signal insider achat.
 
 MACRO SEMAINE:
 {macro_str}
@@ -258,26 +292,53 @@ MEILLEURES PV:
 {pv_str}
 
 PIRES MV:
-{mv_str}
+{mv_str}{quiver_section}
 
 Produis le briefing du samedi:
 1. ORIENTATION: RISK_ON, RISK_OFF, ou MIXTE
 2. RISQUE: FAIBLE, MODERE, ELEVE, ou EXTREME
-3. RÉSUMÉ: 2 phrases percutantes
-4. 5 ACTIONS PRIORITAIRES ce samedi (ticker | type ACHAT_CT/ACHAT_LT/VENTE/ALLEGER/SHORT/SURVEILLER | courtier Boursorama/DeGiro/Linxea | montant€ | prix entrée | cible | stop | raison courte)
-5. 3 OPPORTUNITÉS CT hors portefeuille avec thème macro (tensions géopolitiques, IA, GLP-1, défense, uranium, etc.)
-6. 3 CONVICTIONS LT retraite 5-7 ans
-7. 3 DRIVERS MACRO impactant le portefeuille
-8. SECTEURS à surpondérer / alléger
-9. COMMENTAIRE du desk style gérant hedge fund (3 paragraphes)
+3. RÉSUMÉ: 2 phrases percutantes sur la semaine
+4. 5 ACTIONS PRIORITAIRES ce samedi (ticker | type ACHAT_CT/ACHAT_LT/VENTE/ALLEGER/SHORT/SURVEILLER | courtier Boursorama/IB/Linxea | montant€ | prix entrée | cible | stop | raison — OBLIGATOIREMENT fondée sur les signaux Quiver si disponibles)
+5. ANALYSE QUIVER: pour chaque signal critique (DPI >50%, insider CEO/CFO, congress/trump), verdict clair par ticker
+6. 3 OPPORTUNITÉS CT hors portefeuille avec thème macro (tensions géopolitiques, IA, GLP-1, défense, uranium, etc.)
+7. 3 CONVICTIONS LT retraite 5-7 ans
+8. 3 DRIVERS MACRO impactant le portefeuille cette semaine
+9. SECTEURS à surpondérer / alléger
+10. IMPACT TRUMP: annonces administration cette semaine et impact sur positions
+11. COMMENTAIRE du desk style gérant hedge fund (3 paragraphes)
 
-Réponds en texte structuré clair."""}]
+Réponds en texte structuré clair. Sois direct, opérationnel, sans langue de bois."""}]
     )
 
     texte=msg.content[0].text
     print(f"    Claude: {len(texte)} caractères")
 
-    print("[4/4] Sauvegarde dans docs/...")
+    print("[5/5] Sauvegarde dans docs/...")
+    # Synthèse Quiver pour export JSON
+    quiver_export={}
+    if quiver_data and not quiver_data.get("error"):
+        quiver_export={
+            "scan_date":quiver_data.get("generated_at",""),
+            "scan_count":quiver_data.get("scan_count",0),
+            "alerts":quiver_data.get("alerts",[]),
+            "top_negative":quiver_data.get("top_negative",[]),
+            "top_positive":quiver_data.get("top_positive",[]),
+            "trump_top_buys":quiver_data.get("trump",{}).get("top_buys",[]),
+            "trump_top_sells":quiver_data.get("trump",{}).get("top_sells",[]),
+            "verdicts":{
+                ticker:{
+                    "score":v.get("score"),
+                    "global_signal":v.get("global_signal"),
+                    "insider_signal":v.get("insider",{}).get("signal"),
+                    "dark_pool_signal":v.get("dark_pool",{}).get("signal"),
+                    "dark_pool_dpi":v.get("dark_pool",{}).get("dpi_latest"),
+                    "congress_signal":v.get("congress",{}).get("signal"),
+                    "trump_signal":v.get("trump_signal",""),
+                    "notable":v.get("insider",{}).get("notable","")
+                } for ticker,v in quiver_data.get("verdicts",{}).items()
+            }
+        }
+
     result={
         "generated_at":datetime.datetime.now().isoformat(),
         "date":str(datetime.date.today()),
@@ -285,6 +346,7 @@ Réponds en texte structuré clair."""}]
         "macro":macro,
         "portfolio":portfolio,
         "screened_count":len(positions),
+        "quiver":quiver_export,
         "backtest":{},"recent_calls":[],
         "analysis":{
             "semaine_en_bref":texte[:200].split("\n")[0].replace("1.","").replace("ORIENTATION:","").strip(),
@@ -292,7 +354,8 @@ Réponds en texte structuré clair."""}]
             "niveau_risque":"EXTREME" if "EXTREME" in texte else "ELEVE" if "ELEVE" in texte else "MODERE" if "MODERE" in texte else "FAIBLE",
             "commentaire_weekend":texte,
             "actions_samedi_matin":[],"top_screener_ct":[],"top_screener_lt":[],
-            "positions_a_surveiller":[],"macro_drivers":[],
+            "positions_a_surveiller":quiver_data.get("top_negative",[]) if quiver_data else [],
+            "macro_drivers":[],
             "secteurs":{"surponderer":[],"alleger":[]}
         }
     }
@@ -302,7 +365,8 @@ Réponds en texte structuré clair."""}]
         json.dump(result,f,ensure_ascii=False,separators=(",",":"))
 
     size=os.path.getsize(OUTPUT)
-    print(f"OK → {OUTPUT} ({size:,} octets | {len(positions)} positions)")
+    quiver_info=f" | Quiver: {len(quiver_export.get('verdicts',{}))} tickers" if quiver_export else ""
+    print(f"OK → {OUTPUT} ({size:,} octets | {len(positions)} positions{quiver_info})")
 
 if __name__=="__main__":
     main()
