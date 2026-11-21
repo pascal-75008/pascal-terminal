@@ -189,8 +189,6 @@ tr:hover td{background:rgba(0,0,0,.02)}
 
 <div class="nav">
   <button class="nav-btn active" onclick="showTab('samedi',this)">Plan du samedi</button>
-  <button class="nav-btn" onclick="showTab('opportunites',this)">Opportunités</button>
-  <button class="nav-btn" onclick="showTab('portefeuille',this)">Portefeuille</button>
   <button class="nav-btn" onclick="showTab('evolution',this)">Evolution portefeuille</button>
   <button class="nav-btn" onclick="showTab('historique',this)">Historique</button>
   <button class="nav-btn" onclick="showTab('quiver',this)">📡 Quiver</button>
@@ -207,41 +205,6 @@ tr:hover td{background:rgba(0,0,0,.02)}
   <div id="samedi-content"><div style="padding:40px;text-align:center;color:#888"><span class="spinner"></span>Chargement...</div></div>
 </div>
 
-<div id="opportunites" class="section">
-  <div id="opps-content"><div style="padding:40px;text-align:center;color:#888">Chargement...</div></div>
-</div>
-
-<div id="portefeuille" class="section">
-  <div class="section-bar">
-    <div id="ptf-title" style="font-size:13px;font-weight:500">Portefeuille</div>
-    <div class="filters" id="broker-filters">
-      <button class="flt on" onclick="filterBroker('all',this)">Tous</button>
-      <button class="flt" onclick="filterBroker('boursorama_pea',this)">PEA</button>
-      <button class="flt" onclick="filterBroker('boursorama_cto',this)">CTO Boursorama</button>
-      <button class="flt" onclick="filterBroker('interactive_brokers',this)">IB</button>
-      <button class="flt" onclick="filterBroker('degiro',this)">DeGiro</button>
-      <button class="flt" onclick="filterBroker('linxea',this)">Linxea</button>
-    </div>
-  </div>
-  <div class="card" style="padding:0;overflow:hidden">
-    <div class="tscroll">
-    <table>
-      <thead><tr>
-        <th onclick="sortPtf('broker')">Courtier <span id="s-broker"></span></th>
-        <th onclick="sortPtf('name')">Valeur <span id="s-name"></span></th>
-        <th style="text-align:right" onclick="sortPtf('qty')">Qté <span id="s-qty"></span></th>
-        <th style="text-align:right" onclick="sortPtf('pru')">PRU <span id="s-pru"></span></th>
-        <th style="text-align:right" onclick="sortPtf('price')">Cours <span id="s-price"></span></th>
-        <th style="text-align:right" onclick="sortPtf('value_eur')">Valeur € <span id="s-value_eur"></span></th>
-        <th style="text-align:right" onclick="sortPtf('pv_eur')">PV/MV € <span id="s-pv_eur"></span></th>
-        <th style="text-align:right" onclick="sortPtf('pv_pct')">PV/MV % <span id="s-pv_pct"></span></th>
-        <th style="text-align:right" onclick="sortPtf('week_chg')">Semaine <span id="s-week_chg"></span></th>
-      </tr></thead>
-      <tbody id="ptf-body"><tr><td colspan="9" style="text-align:center;padding:20px;color:#888">Chargement...</td></tr></tbody>
-    </table>
-    </div>
-  </div>
-</div>
 
 <div id="evolution" class="section">
   <div class="card">
@@ -432,8 +395,8 @@ async function generateDeskComment(portfolio) {
     // PHASE 2 : macro + resume (appel tres court)
     deskBox.innerHTML='<div class="desk-streaming"><span class="spinner"></span>Etape 2/3 - Analyse macro...<span class="cursor"></span></div>';
     const p2=await callClaude(
-      'Tu reponds UNIQUEMENT avec du JSON brut. INTERDIT : balises markdown, texte avant ou apres le JSON. Ta reponse doit commencer par { et finir par }. Structure:\n{"orientation_marche":"MIXTE","niveau_risque":"MODERE","resume":"texte","contexte_macro":"texte","alertes":[{"type":"info","titre":"texte","detail":"texte"}],"analyse_critique":{"synthese":"200-250 cars: vision non-consensuelle sur les themes structurels majeurs du portefeuille. Integrer: (1) les cycles longs de Dalio sur les puissances dominantes, (2) les ruptures technologiques reelles vs hype, (3) les paradoxes geopolitiques (ex: la Chine peut etre la puissance n1 mondiale tout en ayant une bourse sous-performante pendant 10 ans comme le Japon en 1989). Identifier ce que le consensus ignore ou sous-estime.","gagnants":[{"nom":"Nom exact du titre ou acteur economique","raison":"90-120 cars: pourquoi cet acteur capturera la valeur - avec reference a une pensee non-consensuelle documentee (economiste, scientifique, philosophe)"}],"perdants":[{"nom":"Nom exact du titre ou acteur","raison":"90-120 cars: pourquoi cet acteur risque de devoir malgre un consensus positif - identifier le vrai risque structure que le marche ignore"}]},"suivi_preco":"texte"}',
-      'Marche:\n'+(mkt||'N/A').slice(0,300)+'\n\nPortefeuille:\n'+ptf.slice(0,800)+'\n\nRegles:'+regles+'\n\nGenere le JSON. Max 200 cars par champ texte.',
+      'Tu reponds UNIQUEMENT avec du JSON brut. INTERDIT : balises markdown, texte avant ou apres le JSON. Ta reponse doit commencer par { et finir par }.\n\nTON STYLE : parle en francais clair et direct, comme un ami gestionnaire de patrimoine. Evite le jargon financier abstrait. Dis les choses simplement : "les marches montent parce que..." plutot que "le sentiment de risque s\'ameliore". Chaque phrase doit etre comprise par quelqu\'un qui lit les journaux mais n\'est pas trader.\n\nStructure JSON:\n{"orientation_marche":"MIXTE","niveau_risque":"MODERE","resume":"1-2 phrases max: ce qui se passe vraiment sur les marches cette semaine, en termes simples","contexte_macro":"2-3 phrases: les 2-3 faits macro les plus importants et ce qu\'ils signifient CONCRETEMENT pour le portefeuille","alertes":[{"type":"info","titre":"titre court et clair","detail":"1 phrase: pourquoi ca compte pour ce portefeuille specifiquement"}],"analyse_critique":{"synthese":"150-200 cars: 1 idee forte non-consensuelle sur les themes du portefeuille. Ref. cycles Dalio, Japon 1989, valeur IA concentree sur 2-3 acteurs. Formuler comme une conviction claire, pas un catalogue.","gagnants":[{"nom":"Nom exact","raison":"1 phrase: pourquoi cet acteur va capturer la valeur - raison concrete et non-consensuelle"}],"perdants":[{"nom":"Nom exact","raison":"1 phrase: le vrai risque que le consensus ignore - formuler clairement"}]},"suivi_preco":"1-2 phrases: comment ont evolue les recommandations des semaines precedentes, honnêtement"}',
+      'Marche:\n'+(mkt||'N/A').slice(0,300)+'\n\nPortefeuille:\n'+ptf.slice(0,800)+'\n\nRegles:'+regles+'\n\nGenere le JSON. Sois concis et clair.',
       3000
     );
     let part1={};
@@ -479,8 +442,9 @@ async function generateDeskComment(portfolio) {
     if(!desk.resume&&!desk.contexte_macro) throw new Error('Analyse vide - verifiez la console');
 
     renderDeskComment(desk);
-    if(DATA){DATA.analysis=DATA.analysis||{};DATA.analysis.actions_samedi_matin=desk.actions_samedi_matin;DATA.analysis.top_screener_ct=desk.top_screener_ct;DATA.analysis.top_screener_lt=desk.top_screener_lt;if(desk.orientation_marche)DATA.analysis.orientation_marche=desk.orientation_marche;if(desk.niveau_risque)DATA.analysis.niveau_risque=desk.niveau_risque;renderOpps();}
+    if(DATA){DATA.analysis=DATA.analysis||{};DATA.analysis.actions_samedi_matin=desk.actions_samedi_matin;DATA.analysis.top_screener_ct=desk.top_screener_ct;DATA.analysis.top_screener_lt=desk.top_screener_lt;if(desk.orientation_marche)DATA.analysis.orientation_marche=desk.orientation_marche;if(desk.niveau_risque)DATA.analysis.niveau_risque=desk.niveau_risque;}
     renderActionsPrioritaires(desk.actions_samedi_matin);
+    renderOppsInline(desk);
     const today_iso=new Date().toISOString().slice(0,10);
     await saveDeskEntry({date:today_iso,total_eur:portfolio.total_value_eur,resume:desk.resume,contexte_macro:desk.contexte_macro,alertes:desk.alertes,analyse_critique:desk.analyse_critique,actions_samedi_matin:desk.actions_samedi_matin,top_screener_ct:desk.top_screener_ct,top_screener_lt:desk.top_screener_lt,recos_ct:desk.recos_ct,recos_mt:desk.recos_mt,recos_lt:desk.recos_lt,suivi_preco:desk.suivi_preco,generated_at:new Date().toISOString()});
     toast('Analyse complete');
@@ -708,55 +672,151 @@ function renderDeskComment(desk) {
   const suiviBox = document.getElementById('desk-suivi-box');
   if (!deskBox) return;
 
-  let html = `<div style="font-size:13px;color:#555;line-height:1.8;margin-bottom:12px"><strong style="color:#1a1a1a">${desk.resume || ''}</strong></div>`;
-  if (desk.contexte_macro) html += `<div style="font-size:13px;color:#666;line-height:1.8;margin-bottom:10px">${desk.contexte_macro}</div>`;
+  // ── Résumé principal ──
+  let html = '';
+  if (desk.resume) {
+    html += `<div style="font-size:14px;font-weight:500;color:#1a1a1a;line-height:1.7;margin-bottom:12px">${desk.resume}</div>`;
+  }
+
+  // ── Contexte macro ── (en langage clair)
+  if (desk.contexte_macro) {
+    html += `<div style="font-size:13px;color:#555;line-height:1.8;margin-bottom:14px;padding:10px 14px;background:#f8f8f5;border-radius:8px;border-left:3px solid #ccc">
+      <div style="font-size:10px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px">Ce qui se passe sur les marchés</div>
+      ${desk.contexte_macro}
+    </div>`;
+  }
+
+  // ── Alertes ── (si présentes, intégrées dans le commentaire)
+  if (desk.alertes && desk.alertes.length) {
+    const iconMap = {danger:'⚠️', success:'✅', warning:'⚡', info:'ℹ️'};
+    desk.alertes.forEach(a => {
+      html += `<div class="alert alert-${a.type || 'info'}" style="margin-bottom:8px">
+        <span class="alert-icon">${iconMap[a.type] || 'ℹ️'}</span>
+        <div><strong>${a.titre || ''}</strong>${a.detail ? ' — <span style="color:#666">'+a.detail+'</span>' : ''}</div>
+      </div>`;
+    });
+    html += `<div style="margin-bottom:10px"></div>`;
+  }
+
+  // ── Analyse critique ── (vision non-consensuelle)
   if (desk.analyse_critique) {
-    const ac = typeof desk.analyse_critique === 'string' ? {synthese: desk.analyse_critique, gagnants:[], perdants:[]} : desk.analyse_critique;
-    let acHtml = `<div style="background:#f8f4e8;border-left:3px solid #854F0B;border-radius:6px;padding:12px 14px;margin-bottom:10px">
-      <div style="font-size:11px;font-weight:500;color:#854F0B;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px">🔭 Analyse critique — vision non-consensuelle</div>
-      <div style="font-size:13px;color:#555;line-height:1.7;margin-bottom:${(ac.gagnants?.length||ac.perdants?.length)?'10px':'0'}">${ac.synthese||ac}</div>`;
+    const ac = typeof desk.analyse_critique === 'string'
+      ? {synthese: desk.analyse_critique, gagnants:[], perdants:[]}
+      : desk.analyse_critique;
+    const hasLists = (ac.gagnants && ac.gagnants.length) || (ac.perdants && ac.perdants.length);
+    let acHtml = `<div style="background:#f8f4e8;border-left:3px solid #854F0B;border-radius:6px;padding:12px 14px;margin-bottom:14px">
+      <div style="font-size:10px;font-weight:600;color:#854F0B;text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px">🔭 Ce que le consensus ignore</div>
+      <div style="font-size:13px;color:#555;line-height:1.7;margin-bottom:${hasLists?'12px':'0'}">${ac.synthese||ac}</div>`;
     if (ac.gagnants && ac.gagnants.length) {
-      acHtml += `<div style="margin-bottom:8px"><div style="font-size:11px;font-weight:500;color:#3B6D11;margin-bottom:5px">▲ GAGNANTS PROBABLES</div>`;
-      ac.gagnants.forEach(g => { acHtml += `<div style="display:flex;gap:8px;padding:4px 0;border-bottom:0.5px solid rgba(0,0,0,0.05)"><span style="font-size:12px;font-weight:500;color:#1a1a1a;min-width:120px;flex-shrink:0">${g.nom}</span><span style="font-size:12px;color:#555">${g.raison}</span></div>`; });
+      acHtml += `<div style="margin-bottom:10px">
+        <div style="font-size:10px;font-weight:600;color:#3B6D11;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">▲ Qui va en profiter</div>`;
+      ac.gagnants.forEach(g => {
+        acHtml += `<div style="display:flex;gap:10px;padding:5px 0;border-bottom:0.5px solid rgba(0,0,0,0.05)">
+          <span style="font-size:12px;font-weight:600;color:#1a1a1a;min-width:110px;flex-shrink:0">${g.nom}</span>
+          <span style="font-size:12px;color:#555;line-height:1.5">${g.raison}</span>
+        </div>`;
+      });
       acHtml += `</div>`;
     }
     if (ac.perdants && ac.perdants.length) {
-      acHtml += `<div><div style="font-size:11px;font-weight:500;color:#A32D2D;margin-bottom:5px">▼ PERDANTS PROBABLES</div>`;
-      ac.perdants.forEach(p => { acHtml += `<div style="display:flex;gap:8px;padding:4px 0;border-bottom:0.5px solid rgba(0,0,0,0.05)"><span style="font-size:12px;font-weight:500;color:#1a1a1a;min-width:120px;flex-shrink:0">${p.nom}</span><span style="font-size:12px;color:#555">${p.raison}</span></div>`; });
+      acHtml += `<div>
+        <div style="font-size:10px;font-weight:600;color:#A32D2D;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">▼ Qui risque de décevoir</div>`;
+      ac.perdants.forEach(p => {
+        acHtml += `<div style="display:flex;gap:10px;padding:5px 0;border-bottom:0.5px solid rgba(0,0,0,0.05)">
+          <span style="font-size:12px;font-weight:600;color:#1a1a1a;min-width:110px;flex-shrink:0">${p.nom}</span>
+          <span style="font-size:12px;color:#555;line-height:1.5">${p.raison}</span>
+        </div>`;
+      });
       acHtml += `</div>`;
     }
     acHtml += `</div>`;
     html += acHtml;
   }
+
   deskBox.innerHTML = html;
 
-  if (desk.alertes && desk.alertes.length && recoBox) {
-    const iconMap = {danger:'⚠', success:'✓', warning:'⚡', info:'ℹ'};
-    let alertHtml = '';
-    for (const a of desk.alertes) {
-      alertHtml += `<div class="alert alert-${a.type || 'info'}">
-        <span class="alert-icon">${iconMap[a.type] || 'ℹ'}</span>
-        <div><strong>${a.titre || ''}</strong><br><span style="color:#666">${a.detail || ''}</span></div>
-      </div>`;
-    }
-    const mkReco = (items, cls, label) => {
+  // ── Recommandations CT/MT/LT ──
+  if (recoBox && ((desk.recos_ct && desk.recos_ct.length) || (desk.recos_mt && desk.recos_mt.length) || (desk.recos_lt && desk.recos_lt.length))) {
+    const mkReco = (items, cls, label, icon) => {
       if (!items || !items.length) return '';
       return `<div class="reco-card">
-        <div class="reco-horizon ${cls}">${label}</div>
+        <div class="reco-horizon ${cls}">${icon} ${label}</div>
         ${items.map(r => `<div class="reco-item"><span style="flex-shrink:0;color:#888">→</span><span>${r}</span></div>`).join('')}
       </div>`;
     };
-    recoBox.innerHTML = alertHtml + `<div class="reco-grid" style="margin-top:12px">
-      ${mkReco(desk.recos_ct, 'ct', 'Court terme · 0-4 semaines')}
-      ${mkReco(desk.recos_mt, 'mt', 'Moyen terme · 1-3 mois')}
-      ${mkReco(desk.recos_lt, 'lt', 'Long terme · 3-12 mois')}
+    recoBox.innerHTML = `<div style="font-size:10px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">Ce qu'il faut faire</div>
+    <div class="reco-grid">
+      ${mkReco(desk.recos_ct, 'ct', 'Dans les prochaines semaines', '🔴')}
+      ${mkReco(desk.recos_mt, 'mt', 'Dans les 1-3 prochains mois', '🟡')}
+      ${mkReco(desk.recos_lt, 'lt', 'Sur le long terme (3-12 mois)', '🟢')}
     </div>`;
+    recoBox.style.display = 'block';
   }
 
+  // ── Suivi des précos passées ──
   if (desk.suivi_preco && suiviBox) {
     suiviBox.innerHTML = `<div style="font-size:13px;color:#666;line-height:1.8;font-style:italic">${desk.suivi_preco}</div>`;
     document.getElementById('desk-suivi-section').style.display = 'block';
   }
+}
+
+// ── OPPORTUNITES INLINE (affichées dans Plan du samedi) ──────────────────────
+function renderOppsInline(desk) {
+  const box = document.getElementById('opportunites-inline');
+  if (!box) return;
+  const ct = desk.top_screener_ct || (DATA && DATA.analysis && DATA.analysis.top_screener_ct) || [];
+  const lt = desk.top_screener_lt || (DATA && DATA.analysis && DATA.analysis.top_screener_lt) || [];
+  if (!ct.length && !lt.length) { box.innerHTML = ''; return; }
+
+  let html = `<div class="card">
+    <div class="card-hd" style="margin-bottom:14px">🔍 Opportunités identifiées</div>
+    <div class="g2">`;
+
+  // CT
+  html += `<div>
+    <div style="font-size:11px;font-weight:600;color:#D85A30;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Court terme — semaines</div>`;
+  if (ct.length) {
+    ct.forEach(o => {
+      html += `<div class="opp-card">
+        <div>
+          <div class="opp-name">${o.nom||''} ${o.theme?badge(o.theme,'bg-blue'):''} ${o.momentum_score?`<span style="font-size:11px;color:#888">score ${o.momentum_score}/100</span>`:''}</div>
+          <div class="opp-meta">${o.ticker||''}</div>
+          <div class="opp-rat">${o.rationale||''}</div>
+        </div>
+        <div class="opp-right">
+          <div class="opp-price">${o.prix||'—'}</div>
+          ${o.cible_ct?`<div class="opp-cible">→ ${o.cible_ct}</div>`:''}
+        </div>
+      </div>`;
+    });
+  } else {
+    html += `<div style="color:#888;font-size:12px;padding:8px 0">Aucune opportunité CT cette semaine.</div>`;
+  }
+  html += `</div>`;
+
+  // LT
+  html += `<div>
+    <div style="font-size:11px;font-weight:600;color:#1D9E75;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Long terme — conviction retraite</div>`;
+  if (lt.length) {
+    lt.forEach(o => {
+      html += `<div class="opp-card" style="border-left:3px solid #065040">
+        <div>
+          <div class="opp-name">${o.nom||''} ${o.theme?badge(o.theme,'bg-teal'):''}</div>
+          <div class="opp-meta">${o.ticker||''}</div>
+          <div class="opp-rat"><em>"${o.these_retraite||''}"</em></div>
+        </div>
+        <div class="opp-right">
+          ${o.montant_suggere?`<div style="font-weight:500;color:#065040">${Math.round(o.montant_suggere).toLocaleString('fr-FR')}€</div><div style="font-size:11px;color:#888">suggérés</div>`:''}
+        </div>
+      </div>`;
+    });
+  } else {
+    html += `<div style="color:#888;font-size:12px;padding:8px 0">Aucune conviction LT.</div>`;
+  }
+  html += `</div>`;
+
+  html += `</div></div>`;
+  box.innerHTML = html;
 }
 
 async function renderDeskHistory() {
@@ -841,6 +901,7 @@ function showTab(id,btn) {
   if(id==='evolution') renderEvolution();
   if(id==='cessions') renderCessions();
   if(id==='quiver') renderQuiver();
+  if(id==='samedi') { /* déjà rendu au chargement */ }
 }
 
 // ── CESSIONS RÉALISÉES ────────────────────────────────────────────────────────
@@ -1074,8 +1135,6 @@ async function loadData() {
     }
     updateTopbar();
     await renderSamedi();
-    renderOpps();
-    renderPtf();
   } catch(e) {
     document.getElementById('samedi-content').innerHTML =
       `<div style="padding:60px;text-align:center;color:#888">
@@ -1140,6 +1199,7 @@ async function renderSamedi() {
   }
 
   html += `<div id="actions-prioritaires-box"></div>`;
+  html += `<div id="opportunites-inline"></div>`;
 
   document.getElementById('samedi-content').innerHTML = html;
   renderActionsPrioritaires(a.actions_samedi_matin||[]);
@@ -1159,6 +1219,7 @@ async function renderSamedi() {
     const recoBox = document.getElementById('desk-reco-box');
     if(recoBox) recoBox.style.display = 'block';
     renderActionsPrioritaires(last.actions_samedi_matin||[]);
+    renderOppsInline(last);
   }
 }
 
@@ -1493,7 +1554,7 @@ async function handleFiles(files) {
     <span style="font-weight:400;font-size:12px;color:#888">${withChg} variations calculées${withChg===0?' (premier import)':''}</span>
   </div>`;
 
-  updateTopbar(); renderOpps(); renderPtf();
+  updateTopbar();
 
   fill.style.width='100%';
   setTimeout(() => { prog.style.display='none'; }, 500);
