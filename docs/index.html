@@ -1133,6 +1133,15 @@ async function loadData() {
     } else {
       throw new Error('Aucun portefeuille disponible');
     }
+    // Charger aussi latest_briefing.json pour récupérer la section quiver
+    try {
+      const rj = await fetch('latest_briefing.json?t=' + Date.now());
+      if (rj.ok) {
+        const briefing = await rj.json();
+        if (briefing.quiver) DATA.quiver = briefing.quiver;
+        if (briefing.macro && !DATA.macro) DATA.macro = briefing.macro;
+      }
+    } catch(eq) { /* quiver non disponible */ }
     updateTopbar();
     await renderSamedi();
   } catch(e) {
