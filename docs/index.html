@@ -192,10 +192,15 @@ tr:hover td{background:rgba(0,0,0,.02)}
   <button class="nav-btn" onclick="showTab('evolution',this)">Evolution portefeuille</button>
   <button class="nav-btn" onclick="showTab('historique',this)">Historique</button>
   <button class="nav-btn" onclick="showTab('quiver',this)">📡 Quiver</button>
+  <button class="nav-btn" onclick="showTab('regularite',this)">📈 Régularité</button>
   <button class="nav-btn" onclick="showTab('import',this)">Importer</button>
 </div>
 
 <div class="main">
+
+<div id="regularite" class="section">
+  <div id="regularite-content"><div style="padding:40px;text-align:center;color:#888">Chargement...</div></div>
+</div>
 
 <div id="quiver" class="section">
   <div id="quiver-content"><div style="padding:40px;text-align:center;color:#888">Chargement Quiver...</div></div>
@@ -901,6 +906,7 @@ function showTab(id,btn) {
   if(id==='evolution') renderEvolution();
   if(id==='cessions') renderCessions();
   if(id==='quiver') renderQuiver();
+  if(id==='regularite') renderRegularite();
   if(id==='samedi') { /* déjà rendu au chargement */ }
 }
 
@@ -1682,6 +1688,70 @@ function renderQuiver() {
       <strong>Sources :</strong> Quiver Quantitative — Form 4 SEC (insiders), Dark Pool Index (% volume short institutionnel),
       STOCK Act (élus du Congrès), Trump/famille (STOCK Act). Données hebdomadaires, actualisées chaque samedi matin.
     </div>`;
+}
+
+// ── RÉGULARITÉ (R² log-linéaire 15/20 ans) ───────────────────────────────────
+let REG = null, regFilter = 'all', regSortCol = 'rank', regSortDir = 1;
+async function loadRegularite() {
+  if (REG) return REG;
+  try { const r = await fetch('regularity.json?t=' + Date.now()); if (r.ok) REG = await r.json(); } catch(e) {}
+  return REG;
+}
+function regV(row, k, ref) { const l = row.live || {}; return (k in l) ? l[k] : (ref ? row[ref] : null); }
+function regSort(col){ if(regSortCol===col) regSortDir*=-1; else { regSortCol=col; regSortDir=(col==='rank'||col==='name')?1:-1; } renderRegularite(); }
+function regSetFilter(f,btn){ regFilter=f; document.querySelectorAll('#reg-filters .flt').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); renderRegularite(); }
+function ecartHtml(v){ if(v==null) return '<span class="neu">n.d.</span>'; const c=v<-10?'#185FA5':v>15?'#854F0B':'#888'; return `<span style="color:${c};font-weight:500">${v>0?'+':''}${v.toFixed(0)}%</span>`; }
+async function renderRegularite() {
+  const el = document.getElementById('regularite-content');
+  const d = await loadRegularite();
+  if (!d || !d.top50) { el.innerHTML = `<div class="card"><div class="card-hd">📈 Régularité</div><div style="color:#888;font-size:13px">regularity.json introuvable.</div></div>`; return; }
+  const live = d.live_count > 0;
+  const gen = d.generated_at ? new Date(d.generated_at).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'}) : null;
+  let rows = d.top50.map(r => ({...r, cagr: regV(r,'cagr_20','ref_cagr_20'), r2: regV(r,'r2_min','ref_r2_min'), ecart: regV(r,'ecart_tendance_pct')}));
+  if (regFilter==='held') rows = rows.filter(r=>r.held);
+  if (regFilter==='under') rows = rows.filter(r=>r.ecart!=null && r.ecart<0);
+  rows.sort((a,b)=>{ const x=a[regSortCol], y=b[regSortCol]; if(x==null) return 1; if(y==null) return -1; return (x>y?1:x<y?-1:0)*regSortDir; });
+  const th=(c,l)=>`<th onclick="regSort('${c}')">${l}${regSortCol===c?(regSortDir>0?' ▲':' ▼'):''}</th>`;
+  const held = d.top50.filter(r=>r.held);
+  const body = rows.map(r=>`<tr style="${r.held?'background:rgba(59,109,17,0.06)':''}">
+    <td class="neu">${String(r.rank).padStart(2,'0')}</td>
+    <td style="font-weight:500">${r.name} <span class="badge bg-gray" style="font-size:10px">${r.country}</span>${r.held?' <span class="badge bg-green" style="font-size:10px">détenu</span>':''}</td>
+    <td class="neu" style="font-size:12px">${r.ticker}</td>
+    <td class="pos">+${(r.cagr||0).toFixed(1).replace('.',',')} %</td>
+    <td style="font-weight:500">${r.r2!=null?r.r2.toFixed(3).replace('.',','):'—'}</td>
+    <td>${ecartHtml(r.ecart)}</td></tr>`).join('');
+  let mineHtml = '';
+  const mine = (d.portfolio||[]).filter(m=>m.live).sort((a,b)=>b.live.r2_min-a.live.r2_min);
+  if (mine.length) {
+    mineHtml = `<div class="card"><div class="card-hd">Régularité de mes lignes (${mine.length} avec 15 ans d'historique)</div>
+      <div style="font-size:11px;color:#888;margin-bottom:10px">✓ = passerait le filtre de l'infographie (R² min ≥ 0,947 et CAGR &gt; 10 % sur 15 et 20 ans)</div>
+      <div class="tscroll"><table><thead><tr><th>Ligne</th><th>R² min</th><th>CAGR 15a</th><th>CAGR 20a</th><th>Écart tendance</th><th></th></tr></thead><tbody>
+      ${mine.map(m=>`<tr><td style="font-weight:500">${m.name} <span class="neu" style="font-size:11px">${m.ticker}</span></td>
+        <td>${m.live.r2_min.toFixed(3).replace('.',',')}</td>
+        <td class="${m.live.cagr_15>=0?'pos':'neg'}">${m.live.cagr_15>0?'+':''}${m.live.cagr_15.toFixed(1)} %</td>
+        <td class="${m.live.cagr_20>=0?'pos':'neg'}">${m.live.cagr_20>0?'+':''}${m.live.cagr_20.toFixed(1)} %</td>
+        <td>${ecartHtml(m.live.ecart_tendance_pct)}</td><td>${m.eligible?'<span class="badge bg-green">✓</span>':''}</td></tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
+  el.innerHTML = `
+    <div class="g4">
+      <div class="kpi"><div class="lbl">Univers</div><div class="val">50</div><div class="sub neu">R² ≥ 0,947</div></div>
+      <div class="kpi"><div class="lbl">Détenues</div><div class="val">${held.length}</div><div class="sub neu" style="font-size:11px">${held.map(h=>h.name).join(', ')||'—'}</div></div>
+      <div class="kpi"><div class="lbl">Sous tendance</div><div class="val">${live?d.top50.filter(r=>regV(r,'ecart_tendance_pct')<0).length:'—'}</div><div class="sub neu">cours &lt; droite 20 ans</div></div>
+      <div class="kpi"><div class="lbl">Données</div><div class="val" style="font-size:15px">${live?'Recalculées':'Référence'}</div><div class="sub neu">${live?(gen+' · '+d.live_count+'/50'):'infographie 20/12/2026'}</div></div>
+    </div>
+    <div class="card">
+      <div class="card-hd">📈 Les 50 trajectoires les plus régulières</div>
+      <div style="font-size:11px;color:#888;margin-bottom:10px;line-height:1.6">R² min = plus faible des R² 15 et 20 ans de la droite de tendance en échelle log (cours mensuels ajustés des dividendes, devise locale). Écart tendance = dernier cours vs droite 20 ans : <span style="color:#185FA5">bleu</span> &lt; −10 %, <span style="color:#854F0B">ambre</span> &gt; +15 %.${live?'':' <b>Écart disponible après le prochain briefing.</b>'}</div>
+      <div id="reg-filters" style="display:flex;gap:6px;margin-bottom:10px">
+        <button class="flt ${regFilter==='all'?'on':''}" onclick="regSetFilter('all',this)">Toutes</button>
+        <button class="flt ${regFilter==='held'?'on':''}" onclick="regSetFilter('held',this)">Détenues</button>
+        <button class="flt ${regFilter==='under'?'on':''}" onclick="regSetFilter('under',this)">Sous tendance</button>
+      </div>
+      <div class="tscroll"><table><thead><tr>${th('rank','#')}${th('name','Société')}<th>Ticker</th>${th('cagr','CAGR 20a')}${th('r2','R² min')}${th('ecart','Écart tendance')}</tr></thead><tbody>${body}</tbody></table></div>
+    </div>
+    ${mineHtml}
+    <div class="card" style="font-size:12px;color:#888;line-height:1.7"><strong>Source :</strong> ${d.reference||''} Indicateur rétrospectif : la régularité passée ne préjuge pas des performances futures (biais de survie inhérent au classement a posteriori).</div>`;
 }
 
 function getWeekNum(){const d=new Date(),j=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));j.setUTCDate(j.getUTCDate()+4-(j.getUTCDay()||7));const y=new Date(Date.UTC(j.getUTCFullYear(),0,1));return Math.ceil((((j-y)/86400000)+1)/7);}
