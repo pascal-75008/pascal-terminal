@@ -4,6 +4,11 @@ try:
     QUIVER_AVAILABLE=True
 except ImportError:
     QUIVER_AVAILABLE=False
+try:
+    from regularity_scanner import run_regularity_scan, format_for_claude as format_regularity
+    REGULARITY_AVAILABLE=True
+except ImportError:
+    REGULARITY_AVAILABLE=False
 
 OUTPUT="docs/latest_briefing.json"
 CACHE="docs/prices_cache.json"
@@ -261,6 +266,19 @@ def main():
             print("    QUIVER_TOKEN absent — section Quiver ignorée")
         quiver_text=""
 
+    print("[3b] Régularité (R² log 15/20 ans)...")
+    regularity_text=""
+    regularity_summary={}
+    if REGULARITY_AVAILABLE:
+        try:
+            reg=run_regularity_scan(PORTFOLIO)
+            regularity_text=format_regularity(reg)
+            held=[r["name"] for r in reg["top50"] if r.get("held")]
+            regularity_summary={"live_count":reg.get("live_count",0),"held_in_top50":held}
+            print(f"    Régularité OK — {reg.get('live_count',0)}/50 recalculés | détenus: {', '.join(held) or 'aucun'}")
+        except Exception as e:
+            print(f"    Régularité erreur: {e}")
+
     print("[4/4] Claude...")
     client=anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
@@ -271,6 +289,7 @@ def main():
     pv_str="\n".join([f"- {p['name']}: {p.get('pv_pct',0):+.1f}% ({p.get('pv_eur',0):+,.0f}€)" for p in top_pv])
 
     quiver_section = f"\n\n{quiver_text}" if quiver_text else ""
+    regularity_section = f"\n\n{regularity_text}" if regularity_text else ""
 
     msg=client.messages.create(
         model="claude-sonnet-4-5",max_tokens=4000,
@@ -292,7 +311,7 @@ MEILLEURES PV:
 {pv_str}
 
 PIRES MV:
-{mv_str}{quiver_section}
+{mv_str}{quiver_section}{regularity_section}
 
 Produis le briefing du samedi:
 1. ORIENTATION: RISK_ON, RISK_OFF, ou MIXTE
@@ -301,7 +320,7 @@ Produis le briefing du samedi:
 4. 5 ACTIONS PRIORITAIRES ce samedi (ticker | type ACHAT_CT/ACHAT_LT/VENTE/ALLEGER/SHORT/SURVEILLER | courtier Boursorama/IB/Linxea | montant€ | prix entrée | cible | stop | raison — OBLIGATOIREMENT fondée sur les signaux Quiver si disponibles)
 5. ANALYSE QUIVER: pour chaque signal critique (DPI >50%, insider CEO/CFO, congress/trump), verdict clair par ticker
 6. 3 OPPORTUNITÉS CT hors portefeuille avec thème macro (tensions géopolitiques, IA, GLP-1, défense, uranium, etc.)
-7. 3 CONVICTIONS LT retraite 5-7 ans
+7. 3 CONVICTIONS LT retraite 5-7 ans (si l'univers « trajectoires régulières » est fourni : indiquer pour chaque conviction si elle en fait partie, et commenter 2-3 valeurs de cet univers non détenues, en tenant compte de leur écart à la tendance et en rappelant que la régularité passée n'est pas prédictive)
 8. 3 DRIVERS MACRO impactant le portefeuille cette semaine
 9. SECTEURS à surpondérer / alléger
 10. IMPACT TRUMP: annonces administration cette semaine et impact sur positions
@@ -347,6 +366,7 @@ Réponds en texte structuré clair. Sois direct, opérationnel, sans langue de b
         "portfolio":portfolio,
         "screened_count":len(positions),
         "quiver":quiver_export,
+        "regularity":regularity_summary,
         "backtest":{},"recent_calls":[],
         "analysis":{
             "semaine_en_bref":texte[:200].split("\n")[0].replace("1.","").replace("ORIENTATION:","").strip(),
